@@ -1,0 +1,45 @@
+package app.idealmatch
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+
+object Media {
+    const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
+
+    val http: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(25, TimeUnit.SECONDS)
+        .build()
+
+    /** Загружает картинку (по ссылке или из галереи) в уменьшенном виде. Возвращает null при ошибке. */
+    private fun fetchBytes(ctx: Context, url: String): ByteArray? {
+        if (url.startsWith("content://")) {
+            val stream = ctx.contentResolver.openInputStream(Uri.parse(url)) ?: return null
+            return stream.use { it.readBytes() }
+        }
+        val req = Request.Builder().url(url).header("User-Agent", UA).build()
+        return http.newCall(req).execute().use { r ->
+            if (r.isSuccessful) r.body?.bytes() else null
+        }
+    }
+
+    fun loadBitmap(ctx: Context, url: String, maxSide: Int = 512): Bitmap? {
+        try {
+            val bytes = fetchBytes(ctx, url) ?: return null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide * 2) sample *= 2
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        } catch (e: Exception) {
+            return null
+        }
+    }
+}
