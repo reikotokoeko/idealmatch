@@ -218,8 +218,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         loopJob = viewModelScope.launch {
             var n = 0
             while (true) {
-                val p = photos.firstOrNull { it.id !in emb && it.id !in skipped && it.id !in noEmb && it.id !in labels }
-                    ?: photos.firstOrNull { it.id !in emb && it.id !in skipped && it.id !in noEmb }
+                val p = photos.firstOrNull { !emb.containsKey(it.id) && it.id !in skipped && it.id !in noEmb && it.id !in labels }
+                    ?: photos.firstOrNull { !emb.containsKey(it.id) && it.id !in skipped && it.id !in noEmb }
                     ?: break
                 val before = emb.size
                 ensureEmb(p)
