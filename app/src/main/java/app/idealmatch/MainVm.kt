@@ -78,6 +78,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 embeddedCount = emb.size
             }
             startLoop()
+            topUp()
         }
     }
 
@@ -103,6 +104,34 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             }
             res.onFailure { message = "Не получилось загрузить доску: ${it.message}" }
             busy = false
+        }
+    }
+
+    private var loadingMore = false
+
+    /** Если непросмотренных фото мало — подгружаем ещё из интернета. */
+    fun topUp() {
+        if (loadingMore) return
+        val unlabeled = photos.count { it.id !in labels && it.id !in skipped }
+        if (unlabeled >= 12) return
+        loadMore()
+    }
+
+    fun loadMore() {
+        if (loadingMore) return
+        loadingMore = true
+        viewModelScope.launch {
+            busy = true
+            val q = WebPhotos.queries.random()
+            val off = Random.nextInt(0, 10) * 40
+            val res = withContext(Dispatchers.IO) { runCatching { WebPhotos.fetch(q, off) } }
+            res.onSuccess { urls ->
+                val n = addUrls(urls, "web")
+                message = if (n == 0) "Новых фото из интернета не нашлось" else "Загружено из интернета: $n"
+            }
+            res.onFailure { message = "Не удалось загрузить фото из интернета: ${it.message}" }
+            busy = false
+            loadingMore = false
         }
     }
 
@@ -152,6 +181,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val p = current ?: return
         labels[p.id] = like
         pickNext()
+        topUp()
         viewModelScope.launch {
             ensureEmb(p)
             embeddedCount = emb.size

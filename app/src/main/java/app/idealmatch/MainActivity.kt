@@ -151,7 +151,8 @@ fun FeedScreen(vm: MainVm) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (p == null) {
                 val text = if (vm.photos.isEmpty()) {
-                    "Пока нет фото.\nОткрой вкладку «Источники» и добавь доску Pinterest, ссылки или фото из галереи."
+                    if (vm.busy) "Загружаю фото из интернета…"
+                    else "Пока нет фото.\nОткрой «Источники» и нажми «Подгрузить из интернета» — или добавь свои."
                 } else {
                     "Фото закончились.\nДобавь ещё в «Источниках» — или загляни во вкладку «Идеал»."
                 }
@@ -353,6 +354,10 @@ fun SourcesScreen(vm: MainVm) {
                 if (vm.usingModel) "Режим: нейросеть на телефоне (точный)" else "Режим: простой по цветам (нет сети для загрузки модели)",
             color = Color.Gray,
         )
+
+        Button(onClick = { vm.loadMore() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
+            Text("Подгрузить фото из интернета")
+        }
 
         OutlinedTextField(
             value = board,
