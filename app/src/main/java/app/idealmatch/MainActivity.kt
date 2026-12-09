@@ -154,8 +154,8 @@ fun FeedScreen(vm: MainVm) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (p == null) {
                 val text = if (vm.photos.isEmpty()) {
-                    if (vm.busy) "Генерирую фото…"
-                    else "Пока нет фото.\nОткрой «Источники» и нажми «Сгенерировать ещё фото» — или добавь свои."
+                    if (vm.busy) "Загружаю фото…"
+                    else "Пока нет фото.\nОткрой «Источники», вставь бесплатный ключ Pexels — и лента наполнится живыми фото."
                 } else {
                     "Фото закончились.\nДобавь ещё в «Источниках» — или загляни во вкладку «Идеал»."
                 }
@@ -344,6 +344,7 @@ fun IdealScreen(vm: MainVm) {
 fun SourcesScreen(vm: MainVm) {
     var board by rememberSaveable { mutableStateOf("") }
     var links by rememberSaveable { mutableStateOf("") }
+    var pexKey by rememberSaveable { mutableStateOf(vm.pexelsKey) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         vm.addLocal(uris)
     }
@@ -359,12 +360,23 @@ fun SourcesScreen(vm: MainVm) {
         )
 
         Text(
-            "Фото создаёт нейросеть: таких людей не существует. Каждая картинка делается несколько секунд, лента подгружается сама.",
+            "Живые фото берутся из Pexels — бесплатного стока настоящих фотографий. Ключ получить за пару минут: pexels.com/api → Join → скопируй API key.",
             style = MaterialTheme.typography.bodySmall,
             color = Color.Gray,
         )
-        Button(onClick = { vm.loadMore() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Сгенерировать ещё фото")
+        OutlinedTextField(
+            value = pexKey,
+            onValueChange = { pexKey = it },
+            label = { Text("API-ключ Pexels") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = { vm.saveKey(pexKey); vm.loadMore() },
+            enabled = !vm.busy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (vm.pexelsKey.isBlank()) "Сохранить ключ и загрузить фото" else "Подгрузить ещё живых фото")
         }
 
         OutlinedTextField(

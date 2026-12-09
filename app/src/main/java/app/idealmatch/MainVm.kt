@@ -1,6 +1,7 @@
 package app.idealmatch
 
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
@@ -37,6 +38,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     val photos = mutableStateListOf<Photo>()
     val labels = mutableStateMapOf<String, Boolean>()
 
+    private val prefs = app.getSharedPreferences("idealmatch", Context.MODE_PRIVATE)
     private val emb = ConcurrentHashMap<String, FloatArray>()
     private val skipped = HashSet<String>()   // не загрузились в этой сессии
     private val noEmb = HashSet<String>()     // не удалось посчитать признаки
@@ -49,6 +51,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
     var ranking by mutableStateOf<List<Pair<Photo, Float>>>(emptyList())
         private set
     var message by mutableStateOf<String?>(null)
+    var pexelsKey by mutableStateOf(prefs.getString("pexels_key", "") ?: "")
+        private set
     var busy by mutableStateOf(false)
         private set
     var embeddedCount by mutableIntStateOf(0)
@@ -63,7 +67,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val st = withContext(Dispatchers.IO) { readState() }
             if (st != null) {
-                photos.addAll(st.photos.filter { it.source != "web" })
+                photos.addAll(st.photos.filter { it.source != "web" && it.source != "ai" })
                 labels.putAll(st.labels)
                 emb.putAll(st.emb)
             }
@@ -79,6 +83,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
             }
             startLoop()
             topUp()
+            if (pexelsKey.isBlank() && photos.isEmpty()) {
+                message = "Нужен бесплатный ключ Pexels (вкладка «Источники») — тогда загрузятся живые фото"
+            }
         }
     }
 
@@ -107,15 +114,42 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Если непросмотренных фото мало — генерируем ещё. */
+    private var loadingMore = false
+
+    fun saveKey(k: String) {
+        pexelsKey = k.trim()
+        prefs.edit().putString("pexels_key", pexelsKey).apply()
+    }
+
+    /** Если непросмотренных фото мало — подгружаем ещё живых фото. */
     fun topUp() {
+        if (pexelsKey.isBlank()) return
         val unlabeled = photos.count { it.id !in labels && it.id !in skipped }
         if (unlabeled < 12) loadMore(silent = true)
     }
 
     fun loadMore(silent: Boolean = false) {
-        val n = addUrls(WebPhotos.generate(20), "ai")
-        if (!silent) message = "Добавлено новых фото: $n"
+        val key = pexelsKey
+        if (key.isBlank()) {
+            message = "Нужен бесплатный ключ Pexels (вкладка «Источники») — тогда загрузятся живые фото"
+            return
+        }
+        if (loadingMore) return
+        loadingMore = true
+        viewModelScope.launch {
+            busy = true
+            val q = WebPhotos.queries.random()
+            val page = Random.nextInt(1, 9)
+            val res = withContext(Dispatchers.IO) { runCatching { WebPhotos.fetchPexels(key, q, page) } }
+            res.onSuccess { urls ->
+                val n = addUrls(urls, "pexels")
+                if (!silent || n == 0) message = if (n == 0) "Новых фото не нашлось, пробую другой запрос" else "Добавлено новых фото: $n"
+            }
+            res.onFailure { message = "Не удалось загрузить фото: ${it.message}" }
+            busy = false
+            loadingMore = false
+            if (!silent) topUp()
+        }
     }
 
     fun addLinks(text: String) {

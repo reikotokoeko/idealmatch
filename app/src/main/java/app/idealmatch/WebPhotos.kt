@@ -1,50 +1,55 @@
 package app.idealmatch
 
-import android.net.Uri
-import kotlin.random.Random
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.Request
+import org.json.JSONObject
+import java.io.IOException
 
 /**
- * Генерация фото нейросетью (бесплатный сервис Pollinations, без ключей).
- * Это изображения несуществующих взрослых девушек; типаж задаётся случайными описаниями,
- * чтобы приложение могло разобраться, что именно тебе нравится.
+ * Живые фото из Pexels: бесплатный сток настоящих фотографий (нужен бесплатный API-ключ pexels.com/api).
+ * Запросы разные, чтобы типажи были разнообразными; берём только вертикальные кадры.
  */
 object WebPhotos {
-    private val ages = listOf("in her early 20s", "in her mid 20s", "in her late 20s", "in her early 30s")
-    private val origins = listOf(
-        "Slavic", "Scandinavian", "Mediterranean", "East Asian", "Latina",
-        "Black", "South Asian", "Middle Eastern", "mixed-race",
-    )
-    private val hair = listOf(
-        "long blonde hair", "short brunette bob", "long dark brown wavy hair", "red hair",
-        "straight black hair", "curly hair", "pixie cut", "high ponytail", "shoulder-length auburn hair",
-        "braids",
-    )
-    private val styles = listOf(
-        "sporty look", "elegant style", "casual street style", "natural no-makeup look",
-        "glamorous makeup", "alternative style", "girl-next-door look", "wearing glasses",
-        "tomboy style", "bohemian style", "soft smile", "confident look",
-    )
-    private val outfits = listOf(
-        "a casual t-shirt and jeans", "a summer dress", "a cozy knit sweater", "a leather jacket",
-        "sportswear", "a blouse", "a denim jacket", "a hoodie", "an elegant black dress",
-    )
-    private val places = listOf(
-        "in a cafe", "on a city street", "in a park", "at home by a window", "at golden hour outdoors",
-        "at a seaside promenade", "in a bookstore", "on a rooftop", "in a modern apartment",
+    val queries = listOf(
+        "woman portrait",
+        "young woman smiling",
+        "girl portrait natural light",
+        "woman street style portrait",
+        "woman fashion portrait",
+        "woman lifestyle outdoors",
+        "woman close up face",
+        "girl casual portrait",
+        "woman cafe portrait",
+        "woman model portrait",
+        "brunette woman portrait",
+        "blonde woman portrait",
+        "redhead woman portrait",
+        "asian woman portrait",
+        "latina woman portrait",
+        "black woman portrait",
     )
 
-    fun generate(n: Int): List<String> {
-        val out = ArrayList<String>()
-        repeat(n) {
-            val prompt = "candid smartphone photo of a woman ${ages.random()}, ${origins.random()} look, " +
-                "${hair.random()}, ${styles.random()}, wearing ${outfits.random()}, ${places.random()}, " +
-                "face clearly visible, looking at the camera, natural light, realistic, sharp focus"
-            val seed = Random.nextInt(1, 1_000_000_000)
-            out.add(
-                "https://image.pollinations.ai/prompt/${Uri.encode(prompt)}" +
-                    "?width=768&height=1024&seed=$seed&nologo=true"
-            )
+    fun fetchPexels(key: String, query: String, page: Int): List<String> {
+        val url = "https://api.pexels.com/v1/search".toHttpUrl().newBuilder()
+            .addQueryParameter("query", query)
+            .addQueryParameter("orientation", "portrait")
+            .addQueryParameter("per_page", "40")
+            .addQueryParameter("page", page.toString())
+            .build()
+        val req = Request.Builder().url(url).header("Authorization", key.trim()).build()
+        val text = Media.http.newCall(req).execute().use { r ->
+            if (r.code == 401 || r.code == 403) throw IOException("ключ Pexels не подошёл, проверь его")
+            if (!r.isSuccessful) throw IOException("Pexels ответил кодом ${r.code}")
+            r.body?.string() ?: ""
         }
+        val arr = JSONObject(text).optJSONArray("photos") ?: return emptyList()
+        val out = ArrayList<String>()
+        for (i in 0 until arr.length()) {
+            val src = arr.getJSONObject(i).optJSONObject("src") ?: continue
+            val u = src.optString("portrait")
+            if (u.startsWith("https://")) out.add(u)
+        }
+        out.shuffle()
         return out
     }
 }
