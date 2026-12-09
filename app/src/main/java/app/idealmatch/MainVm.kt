@@ -190,8 +190,9 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun reportBroken(p: Photo) {
+    fun reportBroken(p: Photo, reason: String? = null) {
         skipped.add(p.id)
+        if (reason != null) message = "Фото не грузится: $reason"
         if (current?.id == p.id) pickNext()
     }
 

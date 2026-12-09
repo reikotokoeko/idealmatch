@@ -147,6 +147,9 @@ fun FeedScreen(vm: MainVm) {
             style = MaterialTheme.typography.bodyMedium,
             color = Color.Gray,
         )
+        vm.message?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, textAlign = TextAlign.Center)
+        }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (p == null) {
@@ -164,7 +167,7 @@ fun FeedScreen(vm: MainVm) {
                 )
             } else {
                 key(p.id) {
-                    SwipeCard(photo = p, onSwipe = { like -> vm.swipe(like) }, onBroken = { vm.reportBroken(p) })
+                    SwipeCard(photo = p, onSwipe = { like -> vm.swipe(like) }, onBroken = { why -> vm.reportBroken(p, why) })
                 }
             }
         }
@@ -187,7 +190,7 @@ fun FeedScreen(vm: MainVm) {
 }
 
 @Composable
-fun SwipeCard(photo: Photo, onSwipe: (Boolean) -> Unit, onBroken: () -> Unit) {
+fun SwipeCard(photo: Photo, onSwipe: (Boolean) -> Unit, onBroken: (String?) -> Unit) {
     val x = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val threshold = 260f
@@ -225,7 +228,7 @@ fun SwipeCard(photo: Photo, onSwipe: (Boolean) -> Unit, onBroken: () -> Unit) {
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-                onError = { onBroken() },
+                onError = { st -> onBroken(st.result.throwable.message) },
             )
             if (progress > 0.05f) {
                 Text(

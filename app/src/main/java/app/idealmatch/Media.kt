@@ -12,6 +12,10 @@ import kotlin.math.max
 object Media {
     const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 
+    const val WIKI_UA = "IdealMatch/1.0 (personal Android app)"
+
+    fun uaForUrl(url: String): String = if (url.contains("wikimedia.org")) WIKI_UA else UA
+
     val http: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
@@ -23,7 +27,7 @@ object Media {
             val stream = ctx.contentResolver.openInputStream(Uri.parse(url)) ?: return null
             return stream.use { it.readBytes() }
         }
-        val req = Request.Builder().url(url).header("User-Agent", UA).build()
+        val req = Request.Builder().url(url).header("User-Agent", uaForUrl(url)).build()
         return http.newCall(req).execute().use { r ->
             if (r.isSuccessful) r.body?.bytes() else null
         }

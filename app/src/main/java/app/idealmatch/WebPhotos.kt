@@ -32,7 +32,7 @@ object WebPhotos {
             .addQueryParameter("gsroffset", offset.toString())
             .addQueryParameter("prop", "imageinfo")
             .addQueryParameter("iiprop", "url|size|mime")
-            .addQueryParameter("iiurlwidth", "800")
+            .addQueryParameter("iiurlwidth", "960")
             .build()
         val req = Request.Builder()
             .url(url)
