@@ -154,8 +154,8 @@ fun FeedScreen(vm: MainVm) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (p == null) {
                 val text = if (vm.photos.isEmpty()) {
-                    if (vm.busy) "Загружаю фото из интернета…"
-                    else "Пока нет фото.\nОткрой «Источники» и нажми «Подгрузить из интернета» — или добавь свои."
+                    if (vm.busy) "Генерирую фото…"
+                    else "Пока нет фото.\nОткрой «Источники» и нажми «Сгенерировать ещё фото» — или добавь свои."
                 } else {
                     "Фото закончились.\nДобавь ещё в «Источниках» — или загляни во вкладку «Идеал»."
                 }
@@ -358,8 +358,13 @@ fun SourcesScreen(vm: MainVm) {
             color = Color.Gray,
         )
 
+        Text(
+            "Фото создаёт нейросеть: таких людей не существует. Каждая картинка делается несколько секунд, лента подгружается сама.",
+            style = MaterialTheme.typography.bodySmall,
+            color = Color.Gray,
+        )
         Button(onClick = { vm.loadMore() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth()) {
-            Text("Подгрузить фото из интернета")
+            Text("Сгенерировать ещё фото")
         }
 
         OutlinedTextField(

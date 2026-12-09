@@ -63,7 +63,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val st = withContext(Dispatchers.IO) { readState() }
             if (st != null) {
-                photos.addAll(st.photos)
+                photos.addAll(st.photos.filter { it.source != "web" })
                 labels.putAll(st.labels)
                 emb.putAll(st.emb)
             }
@@ -107,32 +107,15 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private var loadingMore = false
-
-    /** Если непросмотренных фото мало — подгружаем ещё из интернета. */
+    /** Если непросмотренных фото мало — генерируем ещё. */
     fun topUp() {
-        if (loadingMore) return
         val unlabeled = photos.count { it.id !in labels && it.id !in skipped }
-        if (unlabeled >= 12) return
-        loadMore()
+        if (unlabeled < 12) loadMore(silent = true)
     }
 
-    fun loadMore() {
-        if (loadingMore) return
-        loadingMore = true
-        viewModelScope.launch {
-            busy = true
-            val q = WebPhotos.queries.random()
-            val off = Random.nextInt(0, 10) * 40
-            val res = withContext(Dispatchers.IO) { runCatching { WebPhotos.fetch(q, off) } }
-            res.onSuccess { urls ->
-                val n = addUrls(urls, "web")
-                message = if (n == 0) "Новых фото из интернета не нашлось" else "Загружено из интернета: $n"
-            }
-            res.onFailure { message = "Не удалось загрузить фото из интернета: ${it.message}" }
-            busy = false
-            loadingMore = false
-        }
+    fun loadMore(silent: Boolean = false) {
+        val n = addUrls(WebPhotos.generate(20), "ai")
+        if (!silent) message = "Добавлено новых фото: $n"
     }
 
     fun addLinks(text: String) {
@@ -182,6 +165,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         labels[p.id] = like
         pickNext()
         topUp()
+        startLoop()
         viewModelScope.launch {
             ensureEmb(p)
             embeddedCount = emb.size
@@ -249,6 +233,8 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         loopJob = viewModelScope.launch {
             var n = 0
             while (true) {
+                val ahead = photos.count { emb.containsKey(it.id) && it.id !in labels }
+                if (ahead >= 10) break
                 val p = photos.firstOrNull { !emb.containsKey(it.id) && it.id !in skipped && it.id !in noEmb && it.id !in labels }
                     ?: photos.firstOrNull { !emb.containsKey(it.id) && it.id !in skipped && it.id !in noEmb }
                     ?: break

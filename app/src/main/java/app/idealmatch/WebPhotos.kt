@@ -1,59 +1,50 @@
 package app.idealmatch
 
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.Request
-import org.json.JSONObject
-import java.io.IOException
+import android.net.Uri
+import kotlin.random.Random
 
 /**
- * Автоподгрузка фото из интернета: Wikimedia Commons (открытые лицензии, без ключей и регистрации).
- * Берём только вертикальные JPEG нормального размера.
+ * Генерация фото нейросетью (бесплатный сервис Pollinations, без ключей).
+ * Это изображения несуществующих взрослых девушек; типаж задаётся случайными описаниями,
+ * чтобы приложение могло разобраться, что именно тебе нравится.
  */
 object WebPhotos {
-    val queries = listOf(
-        "woman portrait",
-        "girl portrait photograph",
-        "young woman",
-        "woman smiling portrait",
-        "woman fashion photograph",
-        "model portrait woman",
-        "woman outdoors photograph",
-        "woman street portrait",
+    private val ages = listOf("in her early 20s", "in her mid 20s", "in her late 20s", "in her early 30s")
+    private val origins = listOf(
+        "Slavic", "Scandinavian", "Mediterranean", "East Asian", "Latina",
+        "Black", "South Asian", "Middle Eastern", "mixed-race",
+    )
+    private val hair = listOf(
+        "long blonde hair", "short brunette bob", "long dark brown wavy hair", "red hair",
+        "straight black hair", "curly hair", "pixie cut", "high ponytail", "shoulder-length auburn hair",
+        "braids",
+    )
+    private val styles = listOf(
+        "sporty look", "elegant style", "casual street style", "natural no-makeup look",
+        "glamorous makeup", "alternative style", "girl-next-door look", "wearing glasses",
+        "tomboy style", "bohemian style", "soft smile", "confident look",
+    )
+    private val outfits = listOf(
+        "a casual t-shirt and jeans", "a summer dress", "a cozy knit sweater", "a leather jacket",
+        "sportswear", "a blouse", "a denim jacket", "a hoodie", "an elegant black dress",
+    )
+    private val places = listOf(
+        "in a cafe", "on a city street", "in a park", "at home by a window", "at golden hour outdoors",
+        "at a seaside promenade", "in a bookstore", "on a rooftop", "in a modern apartment",
     )
 
-    fun fetch(query: String, offset: Int): List<String> {
-        val url = "https://commons.wikimedia.org/w/api.php".toHttpUrl().newBuilder()
-            .addQueryParameter("action", "query")
-            .addQueryParameter("format", "json")
-            .addQueryParameter("generator", "search")
-            .addQueryParameter("gsrnamespace", "6")
-            .addQueryParameter("gsrsearch", "$query filetype:bitmap")
-            .addQueryParameter("gsrlimit", "40")
-            .addQueryParameter("gsroffset", offset.toString())
-            .addQueryParameter("prop", "imageinfo")
-            .addQueryParameter("iiprop", "url|size|mime")
-            .addQueryParameter("iiurlwidth", "960")
-            .build()
-        val req = Request.Builder()
-            .url(url)
-            .header("User-Agent", "IdealMatch/1.0 (personal Android app)")
-            .build()
-        val text = Media.http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
-            r.body?.string() ?: ""
-        }
-        val pages = JSONObject(text).optJSONObject("query")?.optJSONObject("pages") ?: return emptyList()
+    fun generate(n: Int): List<String> {
         val out = ArrayList<String>()
-        for (k in pages.keys()) {
-            val info = pages.getJSONObject(k).optJSONArray("imageinfo")?.optJSONObject(0) ?: continue
-            if (info.optString("mime") != "image/jpeg") continue
-            val w = info.optInt("width")
-            val h = info.optInt("height")
-            if (w < 600 || h < w) continue
-            val thumb = info.optString("thumburl")
-            if (thumb.startsWith("https://")) out.add(thumb)
+        repeat(n) {
+            val prompt = "candid smartphone photo of a woman ${ages.random()}, ${origins.random()} look, " +
+                "${hair.random()}, ${styles.random()}, wearing ${outfits.random()}, ${places.random()}, " +
+                "face clearly visible, looking at the camera, natural light, realistic, sharp focus"
+            val seed = Random.nextInt(1, 1_000_000_000)
+            out.add(
+                "https://image.pollinations.ai/prompt/${Uri.encode(prompt)}" +
+                    "?width=768&height=1024&seed=$seed&nologo=true"
+            )
         }
-        out.shuffle()
         return out
     }
 }
